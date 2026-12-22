@@ -981,3 +981,4 @@ export class LevelCleanup {
     const shared = (window as unknown as { __shared?: { inLevel: boolean } }).__shared;
     if (shared) shared.inLevel = false;
   }
+}
