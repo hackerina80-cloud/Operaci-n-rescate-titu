@@ -779,19 +779,33 @@ this.player.setCollideWorldBounds(true);
   }
 
   /* ================================================================== */
-  private menuButton(parent: Phaser.GameObjects.Container, x: number, y: number, label: string, cb: () => void): Phaser.GameObjects.Container {
-    const b = this.add.container(x, y);
-    const r = this.add.rectangle(0, 0, 320, 44, 0x292832).setStrokeStyle(3, 0xefb2c3);
-    const t = this.add.text(0, 0, label, { fontFamily: FONT, fontSize: "12px", color: "#FFF9F4" }).setOrigin(0.5);
-    b.add([r, t]);
-    b.setInteractive(new Phaser.Geom.Rectangle(-160, -22, 320, 44), Phaser.Geom.Rectangle.Contains)
-      .on("pointerover", () => r.setFillStyle(0x3a3347))
-      .on("pointerout", () => r.setFillStyle(0x292832))
-      .on("pointerdown", cb);
-    parent.add(b);
-    return b;
-  }
+ private menuButton(parent: Phaser.GameObjects.Container, x: number, y: number, label: string, cb: () => void): Phaser.GameObjects.Container {
+  const b = this.add.container(x, y);
+  const r = this.add.rectangle(0, 0, 320, 44, 0x292832).setStrokeStyle(3, 0xefb2c3);
+  const t = this.add.text(0, 0, label, {
+    fontFamily: FONT,
+    fontSize: "12px",
+    color: "#FFF9F4"
+  }).setOrigin(0.5);
 
+  b.add([r, t]);
+
+  b.setSize(320, 44);
+  b.setInteractive(
+    new Phaser.Geom.Rectangle(-160, -22, 320, 44),
+    Phaser.Geom.Rectangle.Contains
+  );
+
+  b.on("pointerover", () => r.setFillStyle(0x3a3347));
+  b.on("pointerout", () => r.setFillStyle(0x292832));
+  b.on("pointerup", () => {
+    if (!b.active) return;
+    cb();
+  });
+
+  parent.add(b);
+  return b;
+}
   private togglePause(): void {
     if (this.dead || this.finished) return;
     this.paused = !this.paused;
