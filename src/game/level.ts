@@ -169,7 +169,33 @@ if (this.levelIndex === 0) {
 
     /* ---------------- pickups ---------------- */
     for (const p of def.pickups) this.addPickup(p);
+if (this.levelIndex === 0) {
+  const clues = [
+    { x: 420, key: "clue-mouse" },
+    { x: 780, key: "clue-tennis" },
+    { x: 1120, key: "clue-necklace" },
+    { x: 1500, key: "clue-ice" },
+    { x: 1850, key: "clue-curls" },
+  ];
 
+  for (const clue of clues) {
+    const item = this.add.image(clue.x, 430, clue.key)
+      .setScale(1)
+      .setDepth(7);
+
+    this.physics.add.existing(item, true);
+
+    this.physics.add.overlap(this.player, item, () => {
+      if (!item.active) return;
+      item.destroy();
+      this.cluesFound++;
+      this.popup(
+        `¡Encontraste una pista! (${this.cluesFound}/5)`,
+        "#F5D66B"
+      );
+    });
+  }
+}
     /* ---------------- fake footprints ---------------- */
     for (const f of def.fakes) {
       const paw = this.add.image(f.x, f.y, "paw").setScale(0.9).setAlpha(0.75);
