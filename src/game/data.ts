@@ -362,10 +362,10 @@ export const LEVELS: LevelDef[] = [
       [0, 470, 640], [780, 470, 300], [1180, 470, 620],
     ],
     platforms: [
-      { x: 660, y: 400, w: 90, h: 14, kind: "move", move: { dx: 0, dy: 60, dur: 2200 } },
-      { x: 1090, y: 380, w: 90, h: 14, kind: "move", move: { dx: 80, dy: 0, dur: 2600 } },
-      { x: 1330, y: 330, w: 80, h: 14 },
-    ],
+  { x: 660, y: 400, w: 80, h: 14, kind: "move", move: { dx: 0, dy: 45, dur: 3000 } },
+  { x: 1090, y: 350, w: 80, h: 14, kind: "move", move: { dx: 50, dy: 0, dur: 3200 } },
+  { x: 1450, y: 290, w: 80, h: 14 },
+],
     hazards: [
       { type: "bramble", x: 700, y: 560, w: 70 },
       { type: "bramble", x: 1100, y: 560, w: 60 },
