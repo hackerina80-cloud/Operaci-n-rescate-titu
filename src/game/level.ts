@@ -813,8 +813,9 @@ private menuButton(
 
 private togglePause(): void {
   if (this.dead || this.finished) return;
-  this.paused = !this.paused;
-      this.physics.world.pause();
+this.paused = !this.paused;
+  if (this.paused) {
+    this.physics.world.pause();
       this.tweens.pauseAll();
       const ov = this.add.container(W / 2, H / 2).setScrollFactor(0).setDepth(290).setName("pauseOv");
       ov.add(this.add.rectangle(0, 0, W, H, 0x14121c, 0.7));
