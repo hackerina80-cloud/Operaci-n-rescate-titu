@@ -802,9 +802,31 @@ body.setOffset((frame.width - body.width) / 2, frame.height - body.height);
     const jumpHeld = this.cursors.up?.isDown || this.keys.W.isDown || this.keys.SPACE.isDown || this.touch.jump;
 
     const SPEED = 235;
-    if (left && !right) { this.player.setVelocityX(-SPEED); this.facing = -1; }
-    else if (right && !left) { this.player.setVelocityX(SPEED); this.facing = 1; }
-    else this.player.setVelocityX(0);
+   if (this.levelIndex === 0) {
+  if (this.walkTargetX !== null) {
+    const distance = this.walkTargetX - this.player.x;
+
+    if (Math.abs(distance) < 8) {
+      this.player.setVelocityX(0);
+      this.walkTargetX = null;
+    } else {
+      this.facing = distance > 0 ? 1 : -1;
+      this.player.setVelocityX(this.facing * SPEED);
+    }
+  } else {
+    this.player.setVelocityX(0);
+  }
+} else {
+  if (left && !right) {
+    this.player.setVelocityX(-SPEED);
+    this.facing = -1;
+  } else if (right && !left) {
+    this.player.setVelocityX(SPEED);
+    this.facing = 1;
+  } else {
+    this.player.setVelocityX(0);
+  }
+}
     this.player.setFlipX(this.facing < 0);
 
     // Ground check + coyote time. Touch jump is edge-triggered so holding the
