@@ -82,6 +82,8 @@ export class LevelScene extends Phaser.Scene {
   private dead = false;
   private finished = false;
   private touch = { left: false, right: false, jump: false, jumpPressed: false };
+  private albumOpen = false;
+private albumOverlay?: Phaser.GameObjects.Container;
   private walkTargetX: number | null = null;
 private cluesFound = 0;
   private playerPose = "agus-idle";
