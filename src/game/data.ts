@@ -263,6 +263,7 @@ export const LEVELS: LevelDef[] = [
     checkpoints: [],
     goal: { kind: "ribbon", x: 2100, y: 430 },
   },
+  {
     name: "El camino hacia la torre",
     objective: "Atravesá el jardín y llegá a la entrada de la torre",
     gotMessage: "¡Titu! ¡Ya estoy acá!",
