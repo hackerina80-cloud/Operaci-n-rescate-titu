@@ -798,7 +798,7 @@ this.player.setCollideWorldBounds(true);
 
   b.on("pointerover", () => r.setFillStyle(0x3a3347));
   b.on("pointerout", () => r.setFillStyle(0x292832));
-  b.on("pointerup", () => {
+ b.on("pointerdown", () => {
     if (!b.active) return;
     cb();
   });
