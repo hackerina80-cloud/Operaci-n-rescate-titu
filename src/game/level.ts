@@ -791,10 +791,10 @@ this.player.setCollideWorldBounds(true);
   b.add([r, t]);
 
   b.setSize(320, 44);
-  b.setInteractive(
-    new Phaser.Geom.Rectangle(-160, -22, 320, 44),
-    Phaser.Geom.Rectangle.Contains
-  );
+ b.setInteractive(
+  new Phaser.Geom.Rectangle(0, 0, 320, 44),
+  Phaser.Geom.Rectangle.Contains
+);
 
   b.on("pointerover", () => r.setFillStyle(0x3a3347));
   b.on("pointerout", () => r.setFillStyle(0x292832));
