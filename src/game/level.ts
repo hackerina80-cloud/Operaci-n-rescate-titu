@@ -141,7 +141,7 @@ export class LevelScene extends Phaser.Scene {
     this.player.setCollideWorldBounds(true);
     this.player.setMaxVelocity(320, 900);
     this.player.setDragX(1800);
-    https://github.com/hackerina80-cloud/Operaci-n-rescate-titu/edit/main/src/game/level.ts?utm_source=chatgpt.com
+  
     this.player.setDepth(10);
     this.physics.add.collider(this.player, this.platforms);
     for (const m of this.movers) this.physics.add.collider(this.player, m);
