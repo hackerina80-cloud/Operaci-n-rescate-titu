@@ -830,72 +830,93 @@ this.player.setCollideWorldBounds(true);
   }
 
   /* ================================================================== */
-  private buildTouchControls(): void {
-    const isTouch = this.sys.game.device.input.touch || window.innerWidth < 900;
-    if (!isTouch) return;
+ private buildTouchControls(): void {
+  const isTouch = this.sys.game.device.input.touch || window.innerWidth < 900;
+  if (!isTouch) return;
 
-    // Multitouch real: mantener ◀ con un dedo y ▲ con otro.
-    this.input.addPointer(3);
-    const buttons: Array<{ x: number; dir: "left" | "right" | "jump"; label: string }> = [
-      { x: 76, dir: "left", label: "◀" },
-      { x: 166, dir: "right", label: "▶" },
-      { x: W - 88, dir: "jump", label: "▲" },
-    ];
+  // Multitouch real: mantener ◀ con un dedo y ▲ con otro.
+  this.input.addPointer(3);
 
-  const release = (pointer: Phaser.Input.Pointer) => {
-  if (activePointerId !== pointer.id) return;
-  activePointerId = null;
+  const buttons: Array<{ x: number; dir: "left" | "right" | "jump"; label: string }> = [
+    { x: 76, dir: "left", label: "◀" },
+    { x: 166, dir: "right", label: "▶" },
+    { x: W - 88, dir: "jump", label: "▲" },
+  ];
 
-  if (b.dir === "jump") this.touch.jump = false;
-  else this.touch[b.dir] = false;
+  const releaseAll = () => {
+    this.touch.left = false;
+    this.touch.right = false;
+    this.touch.jump = false;
+    this.touch.jumpPressed = false;
+  };
 
-  c.setAlpha(0.88);
-};
-  this.touch.left = this.touch.right = this.touch.jump = this.touch.jumpPressed = false;
-  buttons.forEach((_, i) => this.hud?.getAll().forEach(() => undefined));
-};
-    this.blurHandler = () => releaseAll();
-    window.addEventListener("blur", this.blurHandler);
+  this.blurHandler = () => releaseAll();
+  window.addEventListener("blur", this.blurHandler);
 
-    for (const b of buttons) {
-      const c = this.add.container(b.x, H - 78).setScrollFactor(0).setDepth(260).setAlpha(0.88);
-      const radius = b.dir === "jump" ? 43 : 39;
-      const r = this.add.circle(0, 0, radius, 0x292832, 0.82).setStrokeStyle(4, 0xefb2c3);
-      const label = this.add.text(0, -2, b.label, {
-        fontFamily: "Arial, sans-serif", fontSize: b.dir === "jump" ? "34px" : "32px",
-        color: "#FFF9F4", fontStyle: "bold",
-      }).setOrigin(0.5);
-      c.add([r, label]);
-      c.setSize(radius * 2, radius * 2);
-      c.setInteractive(new Phaser.Geom.Circle(0, 0, radius + 8), Phaser.Geom.Circle.Contains);
-      let activePointerId: number | null = null;
-     c.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-  activePointerId = pointer.id;
-        if (b.dir === "jump") {
-          // Solo el flanco: mantener el botón NO re-salta al aterrizar.
-          this.touch.jump = true;
-          this.touch.jumpPressed = true;
-        } else {
-          this.touch[b.dir] = true;
-        }
-        c.setAlpha(1);
-      });
-      const release = () => {
-        if (b.dir === "jump") this.touch.jump = false;
-        else this.touch[b.dir] = false;
-        c.setAlpha(0.88);
-      };
-      c.on("pointerup", release);
-      c.on("pointerupoutside", release);
-      c.on("pointerout", (pointer: Phaser.Input.Pointer) => {
-  if (!pointer.wasTouch) release(pointer);
-});
-      this.hud?.add(c);
-    }
+  for (const b of buttons) {
+    const c = this.add.container(b.x, H - 78)
+      .setScrollFactor(0)
+      .setDepth(260)
+      .setAlpha(0.88);
+
+    const radius = b.dir === "jump" ? 43 : 39;
+
+    const r = this.add.circle(0, 0, radius, 0x292832, 0.82)
+      .setStrokeStyle(4, 0xefb2c3);
+
+    const label = this.add.text(0, -2, b.label, {
+      fontFamily: "Arial, sans-serif",
+      fontSize: b.dir === "jump" ? "34px" : "32px",
+      color: "#FFF9F4",
+      fontStyle: "bold",
+    }).setOrigin(0.5);
+
+    c.add([r, label]);
+    c.setSize(radius * 2, radius * 2);
+    c.setInteractive(
+      new Phaser.Geom.Circle(0, 0, radius + 8),
+      Phaser.Geom.Circle.Contains
+    );
+
+    let activePointerId: number | null = null;
+
+    c.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      activePointerId = pointer.id;
+
+      if (b.dir === "jump") {
+        this.touch.jump = true;
+        this.touch.jumpPressed = true;
+      } else {
+        this.touch[b.dir] = true;
+      }
+
+      c.setAlpha(1);
+    });
+
+    const release = (pointer: Phaser.Input.Pointer) => {
+      if (activePointerId !== pointer.id) return;
+
+      activePointerId = null;
+
+      if (b.dir === "jump") {
+        this.touch.jump = false;
+      } else {
+        this.touch[b.dir] = false;
+      }
+
+      c.setAlpha(0.88);
+    };
+
+    c.on("pointerup", release);
+    c.on("pointerupoutside", release);
+
+    c.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.wasTouch) release(pointer);
+    });
+
+    this.hud?.add(c);
   }
-
-  /** Hitbox estable: fija tamaño/offset SIN updateFromGameObject (que recalculaba
-      el cuerpo desde el sprite y rompía la hitbox en cada cambio de pose). */
+}
   private setPlayerPose(texture: string): void {
     if (this.playerPose === texture && this.player?.texture?.key === texture) return;
     this.playerPose = texture;
