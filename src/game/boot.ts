@@ -164,7 +164,76 @@ class PreloadScene extends Phaser.Scene {
     g.fillEllipse(15, 19, 14, 12);
     g.fillEllipse(7, 9, 7, 9); g.fillEllipse(15, 6, 7, 9); g.fillEllipse(23, 9, 7, 9);
     g.generateTexture("paw", 30, 28);
+// PISTAS PIXEL ART DEL NIVEL 1
 
+// Ratoncito de Lola
+g.clear();
+g.fillStyle(0x55515b, 1);
+g.fillRect(8, 5, 7, 7);
+g.fillRect(20, 5, 7, 7);
+g.fillRect(7, 11, 20, 13);
+g.fillRect(11, 22, 12, 4);
+g.fillStyle(0xf2a6b5, 1);
+g.fillRect(10, 7, 4, 4);
+g.fillRect(21, 7, 4, 4);
+g.fillRect(13, 15, 3, 3);
+g.fillStyle(0xfff9f4, 1);
+g.fillRect(13, 12, 3, 3);
+g.fillRect(20, 12, 3, 3);
+g.generateTexture("clue-mouse", 34, 30);
+
+// Pelota de tenis de Booster
+g.clear();
+g.fillStyle(0xb8e642, 1);
+g.fillRect(5, 3, 18, 18);
+g.fillRect(2, 7, 24, 10);
+g.fillStyle(0xf4ffd1, 1);
+g.fillRect(8, 3, 3, 7);
+g.fillRect(5, 10, 3, 7);
+g.fillRect(18, 14, 3, 7);
+g.generateTexture("clue-tennis", 28, 24);
+
+// Collar con corazón plateado
+g.clear();
+g.fillStyle(0xc8d3e0, 1);
+g.fillRect(5, 2, 3, 3);
+g.fillRect(8, 5, 3, 3);
+g.fillRect(11, 8, 3, 3);
+g.fillRect(14, 11, 3, 3);
+g.fillRect(17, 8, 3, 3);
+g.fillRect(20, 5, 3, 3);
+g.fillRect(23, 2, 3, 3);
+g.fillStyle(0xe5e9ef, 1);
+g.fillRect(11, 14, 12, 3);
+g.fillRect(14, 17, 9, 3);
+g.fillRect(17, 20, 3, 3);
+g.generateTexture("clue-necklace", 32, 27);
+
+// Hielitos de Booster
+g.clear();
+g.fillStyle(0x65bce9, 1);
+g.fillRect(2, 12, 12, 12);
+g.fillRect(15, 3, 12, 12);
+g.fillRect(17, 15, 12, 10);
+g.fillStyle(0xdaf6ff, 1);
+g.fillRect(5, 14, 5, 3);
+g.fillRect(18, 5, 5, 3);
+g.fillRect(20, 17, 5, 3);
+g.generateTexture("clue-ice", 32, 28);
+
+// Rulitos negros de Lola
+g.clear();
+g.fillStyle(0x25232b, 1);
+g.fillRect(6, 8, 7, 7);
+g.fillRect(12, 3, 8, 8);
+g.fillRect(19, 8, 8, 7);
+g.fillRect(4, 15, 9, 7);
+g.fillRect(13, 14, 8, 8);
+g.fillRect(21, 15, 7, 7);
+g.fillStyle(0x625765, 1);
+g.fillRect(14, 5, 3, 3);
+g.fillRect(21, 10, 3, 3);
+g.generateTexture("clue-curls", 32, 26);
     // ZZZ
     g.clear();
     g.lineStyle(4, 0xb9c7e8, 1);
