@@ -85,7 +85,7 @@ export class CutsceneScene extends Phaser.Scene {
       fontFamily: "'Press Start 2P', monospace", fontSize: "11px", color: "#FFF9F4",
       backgroundColor: "#292832aa", padding: { x: 8, y: 6 },
     }).setOrigin(1, 0).setDepth(200).setInteractive({ useHandCursor: true });
-    skip.on("pointerdown", (e: PointerEvent) => { e.stopPropagation(); this.skip(); });
+   skip.on("pointerdown", () => this.skip());
 
     this.run();
   }
