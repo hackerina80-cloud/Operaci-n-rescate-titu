@@ -225,6 +225,13 @@ if (this.levelIndex === 0) {
     this.buildHUD();
     this.buildTouchControls();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+       if (this.levelIndex === 0) {
+      this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+        if (this.dialogueActive || this.paused) return;
+        const point = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        this.walkTargetX = Phaser.Math.Clamp(point.x, 30, this.def.width - 30);
+      });
+    }
       this.touch.left = this.touch.right = this.touch.jump = this.touch.jumpPressed = false;
     });
     this.levelBanner();
