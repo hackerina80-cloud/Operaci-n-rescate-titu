@@ -457,7 +457,7 @@ sp.setAngularVelocity(70);
   this.balls.push(sp);
   this.physics.add.overlap(this.player, sp, () => this.hurt(1));
 }
-
+}
   /* ================================================================== */
   private addPickup(p: PickupDef): void {
     const tex = p.type === "bone" ? "bone" : p.type === "heart" ? "heart" : "key";
