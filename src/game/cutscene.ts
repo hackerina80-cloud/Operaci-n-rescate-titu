@@ -214,8 +214,9 @@ export class CutsceneScene extends Phaser.Scene {
   private setActor(id: ActorId, tex: string, x: number, y: number, scale?: number, flip?: boolean, alpha?: number, angle?: number): void {
     this.actors.get(id)?.destroy();
     const img = this.add.image(x, y, tex).setOrigin(0.5, 1);
-    const s = scale ?? 150 / img.height;
-    img.setScale(s);
+    const s = (scale ?? 150 / img.height) * 1.25;
+img.setScale(s);
+img.setPosition(x, y - 20);
     if (flip) img.setFlipX(true);
     if (alpha !== undefined) img.setAlpha(alpha);
     if (angle !== undefined) img.setAngle(angle);
