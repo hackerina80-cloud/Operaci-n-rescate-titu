@@ -801,14 +801,19 @@ export class LevelScene extends Phaser.Scene {
     // Ground check + coyote time. Touch jump is edge-triggered so holding the
     // jump button doesn't cause an unwanted auto-bounce when landing.
     const onFloor = body.blocked.down || body.touching.down || body.onFloor();
-    if (onFloor) this.coyoteUntil = time + 110;
+   if (onFloor) {
+  this.coyoteUntil = time + 110;
+  this.jumpsUsed = 0;
+}
     const keyboardJump = Phaser.Input.Keyboard.JustDown(this.cursors.up!) ||
       Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
     if (keyboardJump || this.touch.jumpPressed) this.jumpBufferUntil = time + 140;
     this.touch.jumpPressed = false;
 
-    if (time < this.jumpBufferUntil && time < this.coyoteUntil) {
+    if (time < this.jumpBufferUntil &&
+    (time < this.coyoteUntil || this.jumpsUsed < 2)) {
       body.setVelocityY(-460);
+      this.jumpsUsed++;
       this.jumpBufferUntil = 0;
       this.coyoteUntil = 0;
       audio.play("jump");
