@@ -189,7 +189,8 @@ export class LevelScene extends Phaser.Scene {
     this.setPlayerPose("agus-idle");
     // Colisión SOLO laterales/superior: abajo se cae y se pierde la vida
     // (antes el borde inferior del mundo era un suelo invisible).
-    this.player.setCollideWorldBounds(true, true, true, false);
+    this.physics.world.setBoundsCollision(true, true, true, false);
+this.player.setCollideWorldBounds(true);
     this.player.setMaxVelocity(320, 900);
     this.player.setDragX(1800);
     this.player.setDepth(10);
@@ -265,7 +266,7 @@ export class LevelScene extends Phaser.Scene {
     if (this.levelIndex === 0) {
       this.walkHandler = (pointer: Phaser.Input.Pointer) => {
         if (this.dialogueActive || this.paused || this.dead || this.finished) return;
-        if (pointer.pointerType !== "mouse") return; // el táctil usa los botones
+        if (pointer.wasTouch) return; // el táctil usa los botones
         if (this.input.hitTestPointer(pointer).length > 0) return; // botón/álbum/etc.
         const point = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
         this.walkTargetX = Phaser.Math.Clamp(point.x, 30, this.def.width - 30);
@@ -878,7 +879,7 @@ export class LevelScene extends Phaser.Scene {
       c.on("pointerupoutside", release);
       c.on("pointerout", (pointer: Phaser.Input.Pointer) => {
         // El dedo puede derivar un poco sin soltar; el mouse sí suelta al salir.
-        if (pointer.pointerType === "mouse") release();
+        if (!pointer.wasTouch) release();
       });
       this.hud?.add(c);
     }
@@ -995,8 +996,10 @@ export class LevelScene extends Phaser.Scene {
     for (const b of this.balls) {
       if (!b.active) continue;
       const x0 = b.getData("x0") as number, x1 = b.getData("x1") as number;
-      if (b.x <= x0 && b.body.velocity.x < 0) b.setVelocityX(130);
-      else if (b.x >= x1 && b.body.velocity.x > 0) b.setVelocityX(-130);
+     const ballBody = b.body;
+if (!ballBody) continue;
+if (b.x <= x0 && ballBody.velocity.x < 0) b.setVelocityX(130);
+else if (b.x >= x1 && ballBody.velocity.x > 0) b.setVelocityX(-130);
     }
 
     /* Máquina de estados de animación con histéresis de 90 ms:
