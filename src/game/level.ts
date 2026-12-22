@@ -1,0 +1,844 @@
+/**
+ * level.ts — the platformer scene: Agustín's mission through Lola's forest,
+ * Booster's garden, the mountain road and the final tower rescue.
+ * Physics: Phaser Arcade. Hazards, moving/unstable platforms, pickups, keys,
+ * the riddle, checkpoints, HUD, pause, touch controls and dialogue overlays.
+ */
+import Phaser from "phaser";
+import { audio, type MusicTheme } from "./audio";
+import { LEVELS, FINAL_RESCATE } from "./data";
+
+const W = 960, H = 540;
+
+export interface PlatformDef {
+  x: number; y: number; w: number; h: number;
+  kind?: "static" | "move" | "unstable";
+  move?: { dx: number; dy: number; dur: number };
+}
+export type HazardDef =
+  | { type: "bramble"; x: number; y: number; w?: number; hidden?: boolean }
+  | { type: "poop"; x: number; y: number; w?: number }
+  | { type: "log"; x: number; topY: number; trigger: number }
+  | { type: "bone"; x: number; topY: number; trigger: number }
+  | { type: "ball"; x0: number; x1: number; y: number };
+export interface PickupDef {
+  type: "bone" | "heart" | "key";
+  x: number; y: number;
+  lockedByRiddle?: boolean;
+  isFinal?: boolean;
+}
+export interface LevelDef {
+  name: string;
+  objective: string;
+  gotMessage: string;
+  bg: string;
+  music: MusicTheme;
+  width: number;
+  interior?: boolean;
+  start: [number, number];
+  grounds: [number, number, number][];
+  platforms: PlatformDef[];
+  hazards: HazardDef[];
+  fakes: { x: number; y: number }[];
+  pickups: PickupDef[];
+  checkpoints: { x: number; y: number }[];
+  keysNeeded?: number;
+  riddle?: {
+    x: number;
+    question: string;
+    answers: { label: string; x: number; y: number; correct: boolean }[];
+  };
+  goal: { kind: "ribbon" | "key" | "gate" | "finaldoor"; x: number; y: number };
+  introDialogue?: { who: string; color: string; text: string }[];
+}
+
+const FONT = "'Press Start 2P', monospace";
+
+export class LevelScene extends Phaser.Scene {
+  private def!: LevelDef;
+  private levelIndex = 0;
+  private player!: Phaser.Physics.Arcade.Sprite;
+  private platforms!: Phaser.Physics.Arcade.StaticGroup;
+  private movers: Phaser.Physics.Arcade.Image[] = [];
+  private unsta: { img: Phaser.Physics.Arcade.Image; timer?: number; falling: boolean; homeX: number; homeY: number }[] = [];
+  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  private respawn: [number, number] = [0, 0];
+  private lives = 3;
+  private maxLives = 4;
+  private huesitos = 0;
+  private keysCount = 0;
+  private hasFinalKey = false;
+  private invulnUntil = 0;
+  private coyoteUntil = 0;
+  private jumpBufferUntil = 0;
+  private facing = 1;
+  private hud!: Phaser.GameObjects.Container;
+  private heartsImgs: Phaser.GameObjects.Image[] = [];
+  private bonesText!: Phaser.GameObjects.Text;
+  private keysIcons: Phaser.GameObjects.Image[] = [];
+  private paused = false;
+  private dead = false;
+  private finished = false;
+  private touch = { left: false, right: false, jump: false, jumpPressed: false };
+  private playerPose = "agus-idle";
+  private riddleSolved = false;
+  private dialogueActive = false;
+  private goalZone!: Phaser.GameObjects.Zone;
+
+  constructor() { super("level"); }
+
+  init(data: { level?: number }): void {
+    this.levelIndex = data.level ?? 0;
+    this.def = LEVELS[this.levelIndex];
+    this.lives = 3;
+    this.huesitos = 0;
+    this.keysCount = 0;
+    this.hasFinalKey = false;
+    this.riddleSolved = false;
+    this.dead = false;
+    this.finished = false;
+    this.paused = false;
+    this.dialogueActive = false;
+    this.gateOpen = false;
+    this.gateHintAt = 0;
+    this.movers = [];
+    this.unsta = [];
+    this.touch = { left: false, right: false, jump: false, jumpPressed: false };
+    this.playerPose = "";
+  }
+
+  create(): void {
+    const def = this.def;
+    this.respawn = [def.start[0], def.start[1]];
+    this.cameras.main.setBackgroundColor("#292832");
+    this.cameras.main.fadeIn(500, 41, 40, 50);
+
+    // background (fixed to camera)
+    const bg = this.add.image(0, 0, def.bg).setOrigin(0, 0).setScrollFactor(0);
+    const s = Math.max(W / bg.width, H / bg.height);
+    bg.setScale(s).setPosition((W - bg.width * s) / 2, (H - bg.height * s) / 2);
+
+    audio.startMusic(def.music);
+
+    /* ---------------- platforms ---------------- */
+    this.platforms = this.physics.add.staticGroup();
+    const groundTex = def.interior ? "ground-wood" : this.levelIndex === 2 ? "ground-stone" : "ground-grass";
+    for (const [x, y, w] of def.grounds) {
+      const h = y > H ? 1200 - y : H - y + 80;
+      const img = this.platforms.create(x + w / 2, y + h / 2, groundTex) as Phaser.Physics.Arcade.Image;
+      img.setDisplaySize(w, h).setOrigin(0.5).refreshBody();
+    }
+    const platTex = def.interior ? "plat-wood" : this.levelIndex === 2 ? "plat-stone" : "plat-wood";
+    for (const p of def.platforms) this.addPlatform(p, platTex);
+
+    /* ---------------- player ---------------- */
+    const worldH = this.levelIndex === 2 ? 1200 : 620;
+    this.physics.world.setBounds(0, 0, def.width, worldH);
+    this.player = this.physics.add.sprite(def.start[0], def.start[1], "agus-idle");
+    this.setPlayerPose("agus-idle");
+    this.player.setCollideWorldBounds(true);
+    this.player.setMaxVelocity(320, 900);
+    this.player.setDragX(1800);
+    this.player.body!.setBounce(0, 0);
+    this.player.setDepth(10);
+    this.physics.add.collider(this.player, this.platforms);
+    for (const m of this.movers) this.physics.add.collider(this.player, m);
+    for (const u of this.unsta) {
+      this.physics.add.collider(this.player, u.img, () => this.onUnstableStand(u));
+    }
+
+    if (this.levelIndex === 0) {
+      this.add.image(1035, 432, "lola").setScale(0.34).setDepth(6);
+      this.add.image(1110, 434, "booster").setScale(0.36).setDepth(6);
+    }
+
+    /* ---------------- hazards ---------------- */
+    for (const hz of def.hazards) this.addHazard(hz);
+
+    /* ---------------- pickups ---------------- */
+    for (const p of def.pickups) this.addPickup(p);
+
+    /* ---------------- fake footprints ---------------- */
+    for (const f of def.fakes) {
+      const paw = this.add.image(f.x, f.y, "paw").setScale(0.9).setAlpha(0.75);
+      const zone = this.add.zone(f.x, f.y, 60, 40);
+      this.physics.add.existing(zone, true);
+      this.physics.add.overlap(this.player, zone, () => {
+        zone.destroy(); paw.destroy();
+        audio.play("bark");
+        this.popup("¡Huella falsa!\nLola quiere confundirte...", "#EFB2C3");
+      });
+    }
+
+    /* ---------------- checkpoints ---------------- */
+    for (const c of def.checkpoints) {
+      const flag = this.add.image(c.x, c.y - 30, "flag").setScale(0.9);
+      const zone = this.add.zone(c.x, c.y - 20, 50, 80);
+      this.physics.add.existing(zone, true);
+      this.physics.add.overlap(this.player, zone, () => {
+        if (this.respawn[0] !== c.x) {
+          this.respawn = [c.x, c.y - 40];
+          audio.play("checkpoint");
+          this.popup("¡Punto de control!", "#A8B69B");
+          flag.setTexture("flag-on");
+        }
+        zone.destroy();
+      });
+    }
+
+    /* ---------------- riddle ---------------- */
+    if (def.riddle) this.buildRiddle(def.riddle);
+
+    /* ---------------- goal ---------------- */
+    this.buildGoal();
+
+    /* ---------------- camera + input ---------------- */
+    this.cameras.main.setBounds(0, 0, def.width, worldH);
+    if (this.levelIndex === 2) {
+      this.add.image(480, 82, "titu-idle").setScale(0.42).setDepth(8);
+      this.add.image(350, 115, "lola").setScale(0.27).setDepth(8);
+      this.add.image(610, 115, "booster").setScale(0.29).setDepth(8);
+    }
+    this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
+    this.cameras.main.setDeadzone(120, 80);
+
+    this.cursors = this.input.keyboard!.createCursorKeys();
+    this.keys = this.input.keyboard!.addKeys("A,D,W,SPACE,ESC,M,P") as Record<string, Phaser.Input.Keyboard.Key>;
+    this.input.keyboard!.addCapture(["SPACE", "UP", "DOWN", "LEFT", "RIGHT", "W", "A", "S", "D"]);
+
+    this.input.keyboard!.on("keydown-ESC", () => this.togglePause());
+    this.input.keyboard!.on("keydown-P", () => this.togglePause());
+    this.input.keyboard!.on("keydown-M", () => { audio.toggleMuted(); this.refreshMuteIcon(); });
+
+    this.buildHUD();
+    this.buildTouchControls();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.touch.left = this.touch.right = this.touch.jump = this.touch.jumpPressed = false;
+    });
+    this.levelBanner();
+
+    if (def.introDialogue && !this.registry.get("introDone" + this.levelIndex)) {
+      this.registry.set("introDone" + this.levelIndex, true);
+      this.playDialogue(def.introDialogue, () => undefined);
+    }
+
+    // progress persistence
+    try {
+      const prev = parseInt(localStorage.getItem("rescate-titu.progress") ?? "0", 10);
+      if (this.levelIndex > prev) localStorage.setItem("rescate-titu.progress", String(this.levelIndex));
+    } catch { /* storage blocked */ }
+  }
+
+  /* ================================================================== */
+  private addPlatform(p: PlatformDef, tex: string): void {
+    if (p.kind === "move" && p.move) {
+      const img = this.physics.add.image(p.x + p.w / 2, p.y + p.h / 2, tex)
+        .setDisplaySize(p.w, p.h);
+      img.setImmovable(true);
+      img.body!.setAllowGravity(false);
+      this.movers.push(img);
+      this.tweens.add({
+        targets: img, x: img.x + p.move.dx, y: img.y + p.move.dy,
+        duration: p.move.dur, yoyo: true, repeat: -1, ease: "Sine.easeInOut",
+      });
+    } else if (p.kind === "unstable") {
+      const img = this.physics.add.image(p.x + p.w / 2, p.y + p.h / 2, tex)
+        .setDisplaySize(p.w, p.h);
+      img.setImmovable(true);
+      img.body!.setAllowGravity(false);
+      this.unsta.push({ img, falling: false, homeX: img.x, homeY: img.y });
+    } else {
+      const img = this.platforms.create(p.x + p.w / 2, p.y + p.h / 2, tex) as Phaser.Physics.Arcade.Image;
+      img.setDisplaySize(p.w, p.h).refreshBody();
+    }
+  }
+
+  private onUnstableStand(u: { img: Phaser.Physics.Arcade.Image; timer?: number; falling: boolean; homeX: number; homeY: number }): void {
+    if (u.falling || u.timer !== undefined) return;
+    if (!this.player.body!.touching.down) return;
+    u.timer = window.setTimeout(() => {
+      u.falling = true;
+      audio.play("thud");
+      this.tweens.add({
+        targets: u.img, y: u.img.y + 420, duration: 900, ease: "Quad.easeIn",
+        onComplete: () => {
+          u.img.disableBody(true, true);
+          this.time.delayedCall(2400, () => {
+            u.img.enableBody(false, u.homeX, u.homeY, true, true);
+            u.img.setImmovable(true);
+            (u.img.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+            u.falling = false; u.timer = undefined;
+          });
+        },
+      });
+    }, 550);
+  }
+
+  /* ================================================================== */
+  private addHazard(hz: HazardDef): void {
+    if (hz.type === "poop") {
+      const w = hz.w ?? 58;
+      const poop = this.physics.add.image(hz.x, hz.y - 15, "poop").setDepth(7).setScale(1.05);
+      poop.body!.setAllowGravity(false);
+      const zone = this.add.zone(hz.x, hz.y - 15, w, 34);
+      this.physics.add.existing(zone, true);
+      this.physics.add.overlap(this.player, zone, () => {
+        if (this.dead || this.finished) return;
+        this.dead = true;
+        this.player.setVelocity(0, 0).setTint(0x8f6548).setTexture("agus-cry");
+        audio.play("hurt");
+        this.popup("¡NOOOOO! ¡QUÉ ASCO!", "#EFB2C3", false, 1100);
+        this.cameras.main.shake(220, 0.01);
+        this.time.delayedCall(1350, () => this.scene.restart({ level: this.levelIndex }));
+      });
+      return;
+    }
+    if (hz.type === "bramble") {
+      const w = hz.w ?? 70;
+      const dmgZone = () => {
+        const z = this.add.zone(hz.x, hz.y - 16, w, 42);
+        this.physics.add.existing(z, true);
+        this.physics.add.overlap(this.player, z, () => this.hurt(1));
+      };
+      if (hz.hidden) {
+        const bush = this.add.image(hz.x, hz.y - 14, "bush").setScale(1.1);
+        const zone = this.add.zone(hz.x, hz.y - 20, w + 60, 60);
+        this.physics.add.existing(zone, true);
+        this.physics.add.overlap(this.player, zone, () => {
+          zone.destroy();
+          audio.play("pop");
+          bush.setTexture("bramble");
+          this.cameras.main.shake(150, 0.004);
+          dmgZone();
+        });
+      } else {
+        this.add.image(hz.x, hz.y - 12, "bramble");
+        dmgZone();
+      }
+      return;
+    }
+    if (hz.type === "log" || hz.type === "bone") {
+      const tex = hz.type === "log" ? "log" : "bone-big";
+      const sp = this.physics.add.image(hz.x, hz.topY, tex);
+      sp.setVisible(false);
+      sp.body!.setAllowGravity(false);
+      sp.setActive(false);
+      const activate = () => {
+        if (sp.active) return;
+        sp.setActive(true).setVisible(true);
+        sp.body!.setAllowGravity(true);
+        sp.setVelocityY(30);
+        audio.play("thud");
+      };
+      const triggerZone = this.add.zone(hz.x, hz.topY + 300, hz.trigger * 2, 900);
+      this.physics.add.existing(triggerZone, true);
+      this.physics.add.overlap(this.player, triggerZone, activate);
+      // also activate when player passes under
+      this.physics.add.overlap(this.player, sp, () => this.hurt(1));
+      this.physics.add.collider(sp, this.platforms, () => {
+        audio.play("thud");
+        this.burst(sp.x, sp.y, "sparkle", 6);
+        sp.disableBody(true, true);
+        this.time.delayedCall(2200, () => {
+          sp.enableBody(true, hz.x, hz.topY, false, true);
+          sp.body!.setAllowGravity(false);
+          sp.setVelocity(0, 0);
+          sp.setActive(false);
+        });
+      });
+      return;
+    }
+    if (hz.type === "ball") {
+      const sp = this.physics.add.image((hz.x0 + hz.x1) / 2, hz.y - 20, "ball");
+      sp.setCollideWorldBounds(false);
+      sp.setVelocityX(130);
+      sp.setBounce(0);
+      sp.body!.setAllowGravity(false); // rolls on ground line; platforms collider keeps it in place visually
+      this.physics.add.collider(sp, this.platforms);
+      sp.setData("x0", hz.x0); sp.setData("x1", hz.x1);
+      this.physics.add.overlap(this.player, sp, () => this.hurt(1));
+    }
+  }
+
+  /* ================================================================== */
+  private addPickup(p: PickupDef): void {
+    const tex = p.type === "bone" ? "bone" : p.type === "heart" ? "heart" : "key";
+    const sp = this.physics.add.image(p.x, p.y, tex);
+    sp.body!.setAllowGravity(false);
+    this.tweens.add({ targets: sp, y: p.y - 8, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    const zone = this.add.zone(p.x, p.y, 44, 44);
+    this.physics.add.existing(zone, true);
+    this.physics.add.overlap(this.player, zone, () => {
+      if (p.lockedByRiddle && !this.riddleSolved) return;
+      zone.destroy(); sp.destroy();
+      if (p.type === "bone") { this.huesitos++; audio.play("pickup"); this.popup("+1 huesito", "#F8EDE4", true); }
+      if (p.type === "heart") {
+        if (this.lives < this.maxLives) { this.lives++; this.refreshHearts(); }
+        audio.play("heart"); this.popup("¡+1 corazón!", "#EFB2C3");
+      }
+      if (p.type === "key") {
+        this.keysCount++;
+        audio.play("key");
+        this.refreshKeys();
+        this.popup(p.isFinal ? "¡Llave final conseguida!" : `¡Llave ${this.keysCount}/${this.def.keysNeeded ?? 1}!`, "#EFB2C3");
+        if (p.isFinal) this.hasFinalKey = true;
+        if (this.def.goal.kind === "gate") this.checkGate();
+      }
+      this.refreshHUD();
+    });
+  }
+
+  /* ================================================================== */
+  private buildRiddle(r: NonNullable<LevelDef["riddle"]>): void {
+    // sign
+    this.add.image(r.x, 400, "sign").setScale(1.1);
+    this.add.text(r.x, 392, "?", { fontFamily: FONT, fontSize: "20px", color: "#292832" }).setOrigin(0.5);
+    this.add.text(r.x, 330, r.question, {
+      fontFamily: FONT, fontSize: "11px", color: "#FFF9F4", backgroundColor: "#292832cc",
+      padding: { x: 10, y: 8 }, align: "center",
+    }).setOrigin(0.5, 1);
+    for (const a of r.answers) {
+      const plat = this.physics.add.image(a.x, a.y, "plat-stone").setDisplaySize(90, 14);
+      plat.setImmovable(true);
+      plat.body!.setAllowGravity(false);
+      this.physics.add.collider(this.player, plat);
+      const label = this.add.text(a.x, a.y - 34, a.label, {
+        fontFamily: FONT, fontSize: "13px", color: a.correct ? "#FFF9F4" : "#EFB2C3",
+        backgroundColor: "#292832", padding: { x: 8, y: 5 },
+      }).setOrigin(0.5);
+      const zone = this.add.zone(a.x, a.y - 8, 90, 40);
+      this.physics.add.existing(zone, true);
+      this.physics.add.overlap(this.player, zone, () => {
+        if (this.riddleSolved) return;
+        if (a.correct) {
+          this.riddleSolved = true;
+          audio.play("win");
+          this.popup("¡Obvio! Es Titu ❤\nEl camino se abre...", "#EFB2C3");
+          label.setColor("#A8B69B");
+        } else {
+          audio.play("wrong");
+          this.popup(`¿${a.label}?...\n¡La respuesta es otra!`, "#EFB2C3");
+          this.player.setVelocity(-160, -260);
+          this.hurt(0);
+        }
+      });
+    }
+  }
+
+  /* ================================================================== */
+  private buildGoal(): void {
+    const g = this.def.goal;
+    if (g.kind === "ribbon") {
+      const sp = this.add.image(g.x, g.y, "ribbon").setDepth(5);
+      this.tweens.add({ targets: sp, angle: 6, duration: 1200, yoyo: true, repeat: -1 });
+      this.goalZone = this.add.zone(g.x, g.y, 70, 90);
+      this.physics.add.existing(this.goalZone, true);
+      this.physics.add.overlap(this.player, this.goalZone, () => this.completeLevel());
+    } else if (g.kind === "key") {
+      // decorative big key on a pedestal
+      this.add.image(g.x, g.y, "key").setScale(1.6).setDepth(5)
+        .setData("goalkey", true);
+      this.goalZone = this.add.zone(g.x, g.y, 70, 90);
+      this.physics.add.existing(this.goalZone, true);
+      this.physics.add.overlap(this.player, this.goalZone, () => this.completeLevel());
+    } else if (g.kind === "gate" || g.kind === "finaldoor") {
+      const door = this.add.image(g.x, g.y - 60, "door-big").setOrigin(0.5, 1).setDepth(4);
+      if (g.kind === "finaldoor") {
+        // dogs guarding the door
+        this.add.image(g.x - 90, g.y, "lola").setScale(0.55).setFlipX(true);
+        this.add.image(g.x + 90, g.y, "booster").setScale(0.6);
+      }
+      this.goalZone = this.add.zone(g.x, g.y - 40, 80, 120);
+      this.physics.add.existing(this.goalZone, true);
+      this.physics.add.overlap(this.player, this.goalZone, () => {
+        if (this.gateOpen) return;
+        if (g.kind === "gate") {
+          if (this.keysCount >= (this.def.keysNeeded ?? 3)) this.openDoor(door);
+          else if (this.time.now > this.gateHintAt) {
+            this.gateHintAt = this.time.now + 2200;
+            this.popup(`La puerta está cerrada.\nNecesitás ${this.def.keysNeeded} llaves (tenés ${this.keysCount})`, "#EFB2C3");
+          }
+        } else {
+          if (this.hasFinalKey) this.openDoor(door);
+          else if (this.time.now > this.gateHintAt) {
+            this.gateHintAt = this.time.now + 2200;
+            this.popup("Necesitás la llave final", "#EFB2C3");
+          }
+        }
+      });
+    }
+  }
+
+  private gateOpen = false;
+  private gateHintAt = 0;
+  private checkGate(): void {
+    if (this.def.goal.kind === "gate" && this.keysCount >= (this.def.keysNeeded ?? 3)) {
+      this.popup("¡Tenés todas las llaves!\nAndá a la puerta de la torre", "#A8B69B");
+    }
+  }
+
+  private openDoor(door: Phaser.GameObjects.Image): void {
+    if (this.gateOpen || this.finished) return;
+    this.gateOpen = true;
+    this.finished = true;
+    audio.play("door");
+    this.player.setVelocity(0, 0);
+    this.player.setTint(0xffffff);
+    this.tweens.add({
+      targets: door, scaleY: 0.05, duration: 900, ease: "Sine.easeIn",
+      onComplete: () => {
+        this.cameras.main.fadeOut(700, 41, 40, 50);
+        this.time.delayedCall(750, () => {
+          if (this.def.goal.kind === "gate") this.scene.start("level", { level: this.levelIndex + 1 });
+          else this.scene.start("cutscene", { script: FINAL_RESCATE, next: "victory" });
+        });
+      },
+    });
+  }
+
+  private completeLevel(): void {
+    if (this.finished) return;
+    this.finished = true;
+    this.player.setVelocity(0, 0);
+    audio.play("fanfare");
+    if (this.def.gotMessage) this.popup(this.def.gotMessage, "#EFB2C3", false, 2600);
+    this.time.delayedCall(2800, () => {
+      this.cameras.main.fadeOut(700, 41, 40, 50);
+      this.time.delayedCall(750, () => {
+        if (this.levelIndex === 0) this.scene.start("crossy");
+        else if (this.levelIndex === 1) this.scene.start("level", { level: 2 });
+        else this.scene.start("cutscene", { script: FINAL_RESCATE, next: "victory" });
+      });
+    });
+  }
+
+  /* ================================================================== */
+  private hurt(dmg: number): void {
+    if (this.dead || this.finished) return;
+    const now = this.time.now;
+    if (now < this.invulnUntil) return;
+    this.invulnUntil = now + 1400;
+    if (dmg > 0) {
+      this.lives -= dmg;
+      this.refreshHearts();
+      audio.play("hurt");
+      this.cameras.main.shake(200, 0.008);
+    }
+    this.player.setVelocity(this.facing * -180, -240);
+    this.player.setTint(0xff8899);
+    this.time.delayedCall(1400, () => this.player.clearTint());
+    if (this.lives <= 0) this.gameOver();
+  }
+
+  private gameOver(): void {
+    if (this.dead) return;
+    this.dead = true;
+    audio.play("wrong");
+    this.player.setTint(0x888899);
+    this.player.setVelocity(0, 0);
+    this.player.body!.enable = false;
+    const ov = this.add.container(W / 2, H / 2).setScrollFactor(0).setDepth(300);
+    ov.add(this.add.rectangle(0, 0, W, H, 0x14121c, 0.75));
+    ov.add(this.add.text(0, -70, "¡Agus se cayó!\nLos perritos no\nvan a ganar...", {
+      fontFamily: FONT, fontSize: "20px", color: "#EFB2C3", align: "center", lineSpacing: 12,
+    }).setOrigin(0.5));
+    const retry = this.menuButton(ov, 0, 60, "Reintentar nivel", () => {
+      this.dead = false;
+      this.scene.restart({ level: this.levelIndex });
+    });
+    const title = this.menuButton(ov, 0, 116, "Volver al título", () => this.scene.start("title"));
+    void retry; void title;
+  }
+
+  /* ================================================================== */
+  private popup(text: string, color = "#FFF9F4", small = false, ms = 1700): void {
+    const t = this.add.text(this.player.x, this.player.y - 120, text, {
+      fontFamily: FONT, fontSize: small ? "10px" : "13px", color, align: "center", lineSpacing: 8,
+      backgroundColor: "#292832dd", padding: { x: 12, y: 8 },
+    }).setOrigin(0.5).setDepth(200).setScrollFactor(1);
+    this.tweens.add({ targets: t, y: t.y - 24, duration: ms, ease: "Sine.easeOut" });
+    this.tweens.add({ targets: t, alpha: 0, duration: 300, delay: ms - 300, onComplete: () => t.destroy() });
+  }
+
+  private burst(x: number, y: number, tex: string, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const p = this.add.image(x, y, tex).setScale(0.6);
+      this.tweens.add({
+        targets: p, x: x + Phaser.Math.Between(-40, 40), y: y + Phaser.Math.Between(-40, 10),
+        alpha: 0, duration: Phaser.Math.Between(400, 700), onComplete: () => p.destroy(),
+      });
+    }
+  }
+
+  /* ================================================================== */
+  private buildHUD(): void {
+    this.hud = this.add.container(0, 0).setScrollFactor(0).setDepth(250);
+    this.refreshHearts();
+    const boneIcon = this.add.image(30, 52, "bone").setScale(0.8);
+    this.hud.add(boneIcon);
+    this.bonesText = this.add.text(50, 44, "x0", { fontFamily: FONT, fontSize: "12px", color: "#FFF9F4" });
+    this.hud.add(this.bonesText);
+    if (this.def.keysNeeded) this.refreshKeys();
+    // mute + pause buttons
+    const muteBtn = this.add.text(W - 130, 12, audio.muted ? "✕" : "♪", { fontFamily: FONT, fontSize: "16px", color: "#FFF9F4", backgroundColor: "#292832aa", padding: { x: 8, y: 6 } })
+      .setInteractive({ useHandCursor: true });
+    muteBtn.on("pointerdown", () => { audio.toggleMuted(); this.refreshMuteIcon(); });
+    muteBtn.setData("muteBtn", true);
+    this.hud.add(muteBtn);
+    const pauseBtn = this.add.text(W - 62, 12, "❚❚", { fontFamily: FONT, fontSize: "14px", color: "#FFF9F4", backgroundColor: "#292832aa", padding: { x: 8, y: 6 } })
+      .setInteractive({ useHandCursor: true });
+    pauseBtn.on("pointerdown", () => this.togglePause());
+    this.hud.add(pauseBtn);
+  }
+
+  private refreshMuteIcon(): void {
+    this.hud.getAll().forEach((o) => {
+      if (o instanceof Phaser.GameObjects.Text && o.getData("muteBtn")) o.setText(audio.muted ? "✕" : "♪");
+    });
+  }
+
+  private refreshHUD(): void { this.bonesText.setText(`x${this.huesitos}`); }
+
+  private refreshHearts(): void {
+    this.heartsImgs.forEach((h) => h.destroy());
+    this.heartsImgs = [];
+    for (let i = 0; i < this.maxLives; i++) {
+      const h = this.add.image(26 + i * 28, 24, "heart").setScale(0.85);
+      if (i >= this.lives) h.setAlpha(0.22);
+      this.heartsImgs.push(h);
+      this.hud?.add(h);
+    }
+  }
+
+  private refreshKeys(): void {
+    this.keysIcons.forEach((k) => k.destroy());
+    this.keysIcons = [];
+    const need = this.def.keysNeeded ?? 0;
+    if (!need) return;
+    for (let i = 0; i < need; i++) {
+      const k = this.add.image(34 + i * 30, 80, "key").setScale(0.7);
+      if (i >= this.keysCount) k.setAlpha(0.22);
+      this.keysIcons.push(k);
+      this.hud?.add(k);
+    }
+  }
+
+  private levelBanner(): void {
+    const c = this.add.container(W / 2, 120).setScrollFactor(0).setDepth(240);
+    c.add(this.add.rectangle(0, 0, W - 160, 76, 0x292832, 0.9).setStrokeStyle(3, 0xc96883));
+    c.add(this.add.text(0, -14, `NIVEL ${this.levelIndex + 1} · ${this.def.name}`, { fontFamily: FONT, fontSize: "14px", color: "#EFB2C3" }).setOrigin(0.5));
+    c.add(this.add.text(0, 16, this.def.objective, { fontFamily: FONT, fontSize: "9px", color: "#A8B69B" }).setOrigin(0.5));
+    c.setAlpha(0);
+    this.tweens.add({ targets: c, alpha: 1, duration: 400 });
+    this.tweens.add({ targets: c, alpha: 0, duration: 500, delay: 3000, onComplete: () => c.destroy() });
+  }
+
+  /* ================================================================== */
+  private menuButton(parent: Phaser.GameObjects.Container, x: number, y: number, label: string, cb: () => void): Phaser.GameObjects.Container {
+    const b = this.add.container(x, y);
+    const r = this.add.rectangle(0, 0, 320, 44, 0x292832).setStrokeStyle(3, 0xefb2c3);
+    const t = this.add.text(0, 0, label, { fontFamily: FONT, fontSize: "12px", color: "#FFF9F4" }).setOrigin(0.5);
+    b.add([r, t]);
+    b.setInteractive(new Phaser.Geom.Rectangle(-160, -22, 320, 44), Phaser.Geom.Rectangle.Contains)
+      .on("pointerover", () => r.setFillStyle(0x3a3347))
+      .on("pointerout", () => r.setFillStyle(0x292832))
+      .on("pointerdown", cb);
+    parent.add(b);
+    return b;
+  }
+
+  private togglePause(): void {
+    if (this.dead || this.finished) return;
+    this.paused = !this.paused;
+    if (this.paused) {
+      this.physics.world.pause();
+      this.tweens.pauseAll();
+      const ov = this.add.container(W / 2, H / 2).setScrollFactor(0).setDepth(290).setName("pauseOv");
+      ov.add(this.add.rectangle(0, 0, W, H, 0x14121c, 0.7));
+      ov.add(this.add.text(0, -120, "PAUSA", { fontFamily: FONT, fontSize: "22px", color: "#EFB2C3" }).setOrigin(0.5));
+      this.menuButton(ov, 0, -40, "Seguir jugando", () => this.togglePause());
+      this.menuButton(ov, 0, 16, "Reiniciar nivel", () => { this.paused = false; this.scene.restart({ level: this.levelIndex }); });
+      this.menuButton(ov, 0, 72, audio.muted ? "Sonido: OFF" : "Sonido: ON", () => {
+        audio.toggleMuted(); this.refreshMuteIcon();
+        const b = ov.getAt(ov.length - 1);
+        if (b instanceof Phaser.GameObjects.Container) {
+          const txt = b.getAt(1);
+          if (txt instanceof Phaser.GameObjects.Text) txt.setText(audio.muted ? "Sonido: OFF" : "Sonido: ON");
+        }
+      });
+      this.menuButton(ov, 0, 128, "Volver al título", () => this.scene.start("title"));
+    } else {
+      this.physics.world.resume();
+      this.tweens.resumeAll();
+      const ov = this.children.getByName("pauseOv");
+      if (ov) ov.destroy(true);
+    }
+  }
+
+  /* ================================================================== */
+  private buildTouchControls(): void {
+    const isTouch = this.sys.game.device.input.touch || window.innerWidth < 900;
+    if (!isTouch) return;
+
+    // Phaser starts with one pointer. Add two more so left/right and jump can
+    // be held at the same time on a phone or tablet.
+    this.input.addPointer(2);
+    const buttons: Array<{ x: number; dir: "left" | "right" | "jump"; label: string }> = [
+      { x: 76, dir: "left", label: "◀" },
+      { x: 166, dir: "right", label: "▶" },
+      { x: W - 88, dir: "jump", label: "▲" },
+    ];
+
+    for (const b of buttons) {
+      const c = this.add.container(b.x, H - 78).setScrollFactor(0).setDepth(260).setAlpha(0.88);
+      const radius = b.dir === "jump" ? 43 : 39;
+      const r = this.add.circle(0, 0, radius, 0x292832, 0.82).setStrokeStyle(4, 0xefb2c3);
+      const label = this.add.text(0, -2, b.label, {
+        fontFamily: "Arial, sans-serif", fontSize: b.dir === "jump" ? "34px" : "32px",
+        color: "#FFF9F4", fontStyle: "bold",
+      }).setOrigin(0.5);
+      c.add([r, label]);
+      c.setSize(radius * 2, radius * 2);
+      c.setInteractive(new Phaser.Geom.Circle(0, 0, radius + 8), Phaser.Geom.Circle.Contains);
+      c.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+        if (b.dir === "jump") {
+          this.touch.jump = true;
+          this.touch.jumpPressed = true;
+        } else {
+          this.touch[b.dir] = true;
+        }
+        c.setAlpha(1);
+      });
+      const release = () => {
+        if (b.dir === "jump") this.touch.jump = false;
+        else this.touch[b.dir] = false;
+        c.setAlpha(0.88);
+      };
+      c.on("pointerup", release);
+      c.on("pointerupoutside", release);
+      c.on("pointerout", (_pointer: Phaser.Input.Pointer) => {
+        // Do not release on pointerout: touch pointers can drift slightly while held.
+      });
+      this.hud?.add(c);
+    }
+  }
+
+  /** Keep Titín's rendered size and collision footprint stable when expressions change. */
+  private setPlayerPose(texture: string): void {
+    if (this.playerPose === texture && this.player?.texture?.key === texture) return;
+    this.playerPose = texture;
+    this.player.setTexture(texture);
+    const frame = this.textures.get(texture).getSourceImage() as HTMLImageElement;
+    const displayW = 58;
+    const displayH = 88;
+    this.player.setDisplaySize(displayW, displayH);
+    const sx = displayW / frame.width;
+    const sy = displayH / frame.height;
+    const body = this.player.body as Phaser.Physics.Arcade.Body;
+    body.setSize(42 / sx, 70 / sy);
+    body.setOffset((frame.width - body.width) / 2, frame.height - body.height - 5 / sy);
+    body.updateFromGameObject();
+  }
+
+  /* ================================================================== */
+  private playDialogue(lines: { who: string; color: string; text: string }[], done: () => void): void {
+    this.dialogueActive = true;
+    let i = 0;
+    const boxH = 108;
+    const dlg = this.add.container(0, 0).setScrollFactor(0).setDepth(280);
+    const show = () => {
+      if (i >= lines.length) { dlg.destroy(); this.dialogueActive = false; done(); return; }
+      dlg.removeAll(true);
+      const line = lines[i];
+      dlg.add(this.add.rectangle(W / 2, H - boxH / 2 - 14, W - 48, boxH, 0x292832, 0.96).setStrokeStyle(3, 0xc96883));
+      dlg.add(this.add.text(52, H - boxH - 8, line.who, { fontFamily: FONT, fontSize: "12px", color: "#FFF9F4", backgroundColor: line.color, padding: { x: 10, y: 6 } }).setOrigin(0, 1));
+      dlg.add(this.add.text(64, H - boxH + 16, line.text, { fontFamily: FONT, fontSize: "13px", color: "#FFF9F4", lineSpacing: 8, wordWrap: { width: W - 128 } }));
+      dlg.add(this.add.text(W - 60, H - 40, "▼", { fontFamily: FONT, fontSize: "13px", color: "#EFB2C3" }));
+      i++;
+    };
+    const advance = () => show();
+    this.input.on("pointerdown", advance);
+    this.input.keyboard?.on("keydown-SPACE", advance);
+    this.input.keyboard?.on("keydown-ENTER", advance);
+    const origDone = done;
+    void origDone;
+    // remove listeners when finished
+    const check = () => {
+      if (!this.dialogueActive) {
+        this.input.off("pointerdown", advance);
+        this.input.keyboard?.off("keydown-SPACE", advance);
+        this.input.keyboard?.off("keydown-ENTER", advance);
+      } else this.time.delayedCall(200, check);
+    };
+    show();
+    check();
+  }
+
+  /* ================================================================== */
+  update(time: number): void {
+    if (this.dead || this.finished) return;
+    const body = this.player.body as Phaser.Physics.Arcade.Body;
+
+    // shared probe position
+    const shared = (window as unknown as { __shared?: { px: number; py: number; inLevel: boolean } }).__shared;
+    if (shared) { shared.px = this.player.x; shared.py = this.player.y; shared.inLevel = true; }
+
+    if (this.dialogueActive) { this.player.setVelocityX(0); return; }
+    if (this.paused) return;
+
+    // input
+    const left = this.cursors.left?.isDown || this.keys.A.isDown || this.touch.left;
+    const right = this.cursors.right?.isDown || this.keys.D.isDown || this.touch.right;
+    const jumpHeld = this.cursors.up?.isDown || this.keys.W.isDown || this.keys.SPACE.isDown || this.touch.jump;
+
+    const SPEED = 235;
+    if (left && !right) { this.player.setVelocityX(-SPEED); this.facing = -1; }
+    else if (right && !left) { this.player.setVelocityX(SPEED); this.facing = 1; }
+    else this.player.setVelocityX(0);
+    this.player.setFlipX(this.facing < 0);
+
+    // Ground check + coyote time. Touch jump is edge-triggered so holding the
+    // jump button doesn't cause an unwanted auto-bounce when landing.
+    const onFloor = body.blocked.down || body.touching.down || body.onFloor();
+    if (onFloor) this.coyoteUntil = time + 110;
+    const keyboardJump = Phaser.Input.Keyboard.JustDown(this.cursors.up!) ||
+      Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
+    if (keyboardJump || this.touch.jumpPressed) this.jumpBufferUntil = time + 140;
+    this.touch.jumpPressed = false;
+
+    if (time < this.jumpBufferUntil && time < this.coyoteUntil) {
+      body.setVelocityY(-460);
+      this.jumpBufferUntil = 0;
+      this.coyoteUntil = 0;
+      audio.play("jump");
+      this.burst(this.player.x, this.player.y + 40, "dust", 4);
+    }
+    if (!jumpHeld && body.velocity.y < -160) body.setVelocityY(-160);
+
+    // Swap expressions only when the state changes. A fixed display size and
+    // fixed world-space hitbox prevent the sprite flicker/airborne collider bug.
+    const pose = !onFloor ? "agus-cheer" : Math.abs(body.velocity.x) > 20 ? "agus-wave" : "agus-idle";
+    this.setPlayerPose(pose);
+    this.player.setAngle(0);
+
+    // fell off
+    if (this.player.y > (this.levelIndex === 2 ? 1250 : 620)) {
+      this.lives--;
+      this.refreshHearts();
+      audio.play("hurt");
+      if (this.lives <= 0) { this.player.setPosition(this.respawn[0], this.respawn[1]); this.gameOver(); return; }
+      this.player.setPosition(this.respawn[0], this.respawn[1]);
+      this.player.setVelocity(0, 0);
+      this.invulnUntil = time + 1500;
+      this.cameras.main.flash(200, 200, 120, 140);
+    }
+  }
+}
+
+export class LevelCleanup {
+  static leave(): void {
+    const shared = (window as unknown as { __shared?: { inLevel: boolean } }).__shared;
+    if (shared) shared.inLevel = false;
+  }
+}

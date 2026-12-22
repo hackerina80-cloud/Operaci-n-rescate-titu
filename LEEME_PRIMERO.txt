@@ -1,0 +1,43 @@
+OPERACIÓN: RESCATE DE TITU — VERSIÓN MODIFICADA
+================================================
+
+El proyecto está dentro de la carpeta `app`.
+
+CAMBIOS PRINCIPALES
+-------------------
+- Se respetaron los nombres: Titín = Agustín y Titu = su novia.
+- Se ajustaron las escenas iniciales y el texto de la pista incompleta.
+- El primer nivel ahora es el camino de caca, con obstáculos que reinician el nivel al tocarlos.
+- Se agregó un nivel de cruce de calles estilo Crossy Road, con autos en movimiento y controles táctiles/direccionales.
+- Se cambió el tercer desafío a una escalada vertical por la torre, con plataformas, puntos de control y objetos peligrosos.
+- Se actualizó el rescate, la reconciliación y el cierre del primer aniversario del 24/12/2026.
+- Se reforzaron los controles táctiles: ahora admiten varios dedos a la vez para moverse y saltar simultáneamente.
+- Se normalizó el tamaño visual y la hitbox de Titín al cambiar de expresión para evitar parpadeos y desajustes de colisión.
+- El salto táctil ahora se activa al pulsar, sin rebotes automáticos por mantener el botón apretado.
+
+CÓMO PREPARARLO Y EJECUTARLO (WINDOWS)
+-------------------------------------
+1. Instalar Node.js LTS desde https://nodejs.org/
+2. Descomprimir este ZIP.
+3. Abrir la carpeta `app` con Visual Studio Code.
+4. En VS Code, abrir Terminal > Nueva terminal.
+5. Ejecutar:
+
+   npm install
+
+6. Cuando termine, ejecutar:
+
+   npm run dev
+
+7. Abrir en el navegador la dirección local que muestre Vite (normalmente http://localhost:5173/).
+
+CONTROLES
+---------
+- Niveles de plataformas: flechas o A/D para moverse; Espacio o flecha arriba para saltar.
+- Cruce de calle: flechas o WASD para avanzar, retroceder y moverse lateralmente.
+- En celular: usar los botones táctiles grandes que aparecen en pantalla. Se puede mantener izquierda/derecha con un dedo y salto con otro dedo al mismo tiempo. Para aprovechar la pantalla, jugar con el celular en horizontal.
+- En los niveles de plataformas, M o el botón de sonido permite silenciar/activar audio.
+
+NOTA DE VALIDACIÓN
+------------------
+No se pudo completar una compilación de TypeScript en el entorno de preparación: la instalación de dependencias quedó incompleta por un tiempo de espera de red (faltan paquetes de tipos de Vite y Node). El código y los recursos están incluidos; ejecutar `npm install` en una computadora con conexión a Internet y luego `npm run build` para verificar la compilación. Los cambios de controles y física necesitan además una prueba real en un celular, preferentemente en horizontal.
