@@ -937,7 +937,6 @@ this.paused = !this.paused;
 
     this.hud?.add(c);
   }
-}
   private setPlayerPose(texture: string): void {
     if (this.playerPose === texture && this.player?.texture?.key === texture) return;
     this.playerPose = texture;
