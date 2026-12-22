@@ -70,7 +70,7 @@ export class LevelScene extends Phaser.Scene {
   private keysCount = 0;
   private hasFinalKey = false;
   private invulnUntil = 0;
-  private coyoteUntil = 0;
+  private jumpsUsed = 0;
   private jumpBufferUntil = 0;
   private facing = 1;
   private hud!: Phaser.GameObjects.Container;
