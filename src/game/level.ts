@@ -842,10 +842,18 @@ this.player.setCollideWorldBounds(true);
       { x: W - 88, dir: "jump", label: "▲" },
     ];
 
-    const releaseAll = () => {
-      this.touch.left = this.touch.right = this.touch.jump = this.touch.jumpPressed = false;
-      buttons.forEach((_, i) => this.hud?.getAll().forEach(() => undefined));
-    };
+  const release = (pointer: Phaser.Input.Pointer) => {
+  if (activePointerId !== pointer.id) return;
+  activePointerId = null;
+
+  if (b.dir === "jump") this.touch.jump = false;
+  else this.touch[b.dir] = false;
+
+  c.setAlpha(0.88);
+};
+  this.touch.left = this.touch.right = this.touch.jump = this.touch.jumpPressed = false;
+  buttons.forEach((_, i) => this.hud?.getAll().forEach(() => undefined));
+};
     this.blurHandler = () => releaseAll();
     window.addEventListener("blur", this.blurHandler);
 
@@ -860,7 +868,9 @@ this.player.setCollideWorldBounds(true);
       c.add([r, label]);
       c.setSize(radius * 2, radius * 2);
       c.setInteractive(new Phaser.Geom.Circle(0, 0, radius + 8), Phaser.Geom.Circle.Contains);
-      c.on("pointerdown", () => {
+      let activePointerId: number | null = null;
+     c.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+  activePointerId = pointer.id;
         if (b.dir === "jump") {
           // Solo el flanco: mantener el botón NO re-salta al aterrizar.
           this.touch.jump = true;
@@ -878,9 +888,8 @@ this.player.setCollideWorldBounds(true);
       c.on("pointerup", release);
       c.on("pointerupoutside", release);
       c.on("pointerout", (pointer: Phaser.Input.Pointer) => {
-        // El dedo puede derivar un poco sin soltar; el mouse sí suelta al salir.
-        if (!pointer.wasTouch) release();
-      });
+  if (!pointer.wasTouch) release(pointer);
+});
       this.hud?.add(c);
     }
   }
