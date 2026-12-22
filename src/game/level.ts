@@ -702,7 +702,7 @@ export class LevelScene extends Phaser.Scene {
       c.add([r, label]);
       c.setSize(radius * 2, radius * 2);
       c.setInteractive(new Phaser.Geom.Circle(0, 0, radius + 8), Phaser.Geom.Circle.Contains);
-      c.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      c.on("pointerdown", () => {
         if (b.dir === "jump") {
           this.touch.jump = true;
           this.touch.jumpPressed = true;
