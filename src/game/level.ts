@@ -737,8 +737,8 @@ export class LevelScene extends Phaser.Scene {
     const sx = displayW / frame.width;
     const sy = displayH / frame.height;
     const body = this.player.body as Phaser.Physics.Arcade.Body;
-    body.setSize(42 / sx, 70 / sy);
-    body.setOffset((frame.width - body.width) / 2, frame.height - body.height - 5 / sy);
+    body.setSize(42 / sx, 82 / sy);
+body.setOffset((frame.width - body.width) / 2, frame.height - body.height);
     body.updateFromGameObject();
   }
 
