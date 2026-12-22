@@ -650,8 +650,6 @@ if (this.levelIndex === 0) {
     pauseBtn.on("pointerdown", () => this.togglePause());
     this.hud.add(pauseBtn);
   }
-
-  toggleAlbum()
   private toggleAlbum(): void {
   if (this.albumOpen) {
     this.albumOverlay?.destroy();
