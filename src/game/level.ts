@@ -443,18 +443,20 @@ this.player.setCollideWorldBounds(true);
       });
       return;
     }
-    if (hz.type === "ball") {
-      const sp = this.physics.add.image((hz.x0 + hz.x1) / 2, hz.y - 20, "ball");
-      sp.setCollideWorldBounds(false);
-      sp.setVelocityX(130);
-      sp.setBounce(0);
-      sp.body!.setAllowGravity(false);
-      this.physics.add.collider(sp, this.platforms);
-      sp.setData("x0", hz.x0); sp.setData("x1", hz.x1);
-      this.balls.push(sp); // patrol corregido en update()
-      this.physics.add.overlap(this.player, sp, () => this.hurt(1));
-    }
-  }
+   if (hz.type === "ball") {
+  const sp = this.physics.add.image((hz.x0 + hz.x1) / 2, hz.y - 20, "ball");
+
+  sp.setCollideWorldBounds(false);
+ sp.setVelocityX(55);
+sp.setMaxVelocity(90, 300);
+sp.setAngularVelocity(70);
+  sp.body!.setAllowGravity(true);
+
+  this.physics.add.collider(sp, this.platforms);
+
+  this.balls.push(sp);
+  this.physics.add.overlap(this.player, sp, () => this.hurt(1));
+}
 
   /* ================================================================== */
   private addPickup(p: PickupDef): void {
