@@ -116,7 +116,13 @@ private cluesFound = 0;
     this.respawn = [def.start[0], def.start[1]];
     this.cameras.main.setBackgroundColor("#292832");
     this.cameras.main.fadeIn(500, 41, 40, 50);
-
+if (this.levelIndex === 0) {
+  this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+    if (this.dialogueActive || this.paused) return;
+    const point = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    this.walkTargetX = Phaser.Math.Clamp(point.x, 30, this.def.width - 30);
+  });
+}
     // background (fixed to camera)
     const bg = this.add.image(0, 0, def.bg).setOrigin(0, 0).setScrollFactor(0);
     const s = Math.max(W / bg.width, H / bg.height);
