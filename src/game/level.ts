@@ -779,37 +779,41 @@ this.player.setCollideWorldBounds(true);
   }
 
   /* ================================================================== */
- private menuButton(parent: Phaser.GameObjects.Container, x: number, y: number, label: string, cb: () => void): Phaser.GameObjects.Container {
+private menuButton(
+  parent: Phaser.GameObjects.Container,
+  x: number,
+  y: number,
+  label: string,
+  cb: () => void
+): Phaser.GameObjects.Container {
   const b = this.add.container(x, y);
-  const r = this.add.rectangle(0, 0, 320, 44, 0x292832).setStrokeStyle(3, 0xefb2c3);
+
+  const r = this.add.rectangle(0, 0, 320, 44, 0x292832)
+    .setStrokeStyle(3, 0xefb2c3)
+    .setInteractive({ useHandCursor: true });
+
   const t = this.add.text(0, 0, label, {
     fontFamily: FONT,
     fontSize: "12px",
     color: "#FFF9F4"
   }).setOrigin(0.5);
 
-  b.add([r, t]);
-
-  b.setSize(320, 44);
- b.setInteractive(
-  new Phaser.Geom.Rectangle(0, 0, 320, 44),
-  Phaser.Geom.Rectangle.Contains
-);
-
-  b.on("pointerover", () => r.setFillStyle(0x3a3347));
-  b.on("pointerout", () => r.setFillStyle(0x292832));
- b.on("pointerdown", () => {
+  r.on("pointerover", () => r.setFillStyle(0x3a3347));
+  r.on("pointerout", () => r.setFillStyle(0x292832));
+  r.on("pointerdown", () => {
     if (!b.active) return;
     cb();
   });
 
+  b.add([r, t]);
   parent.add(b);
-  return b;
+
+ return b;
 }
-  private togglePause(): void {
-    if (this.dead || this.finished) return;
-    this.paused = !this.paused;
-    if (this.paused) {
+
+private togglePause(): void {
+  if (this.dead || this.finished) return;
+  this.paused = !this.paused;
       this.physics.world.pause();
       this.tweens.pauseAll();
       const ov = this.add.container(W / 2, H / 2).setScrollFactor(0).setDepth(290).setName("pauseOv");
