@@ -377,7 +377,7 @@ export const LEVELS: LevelDef[] = [
     music: "tower",
     width: 1800,
     interior: true,
-    start: [80, 424],
+    start: [80, 300],
     grounds: [
       [0, 470, 640], [780, 470, 300], [1180, 470, 620],
     ],
