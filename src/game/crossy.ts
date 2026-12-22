@@ -17,6 +17,12 @@ export class CrossyRoadScene extends Phaser.Scene {
   constructor() { super("crossy"); }
 
   create(): void {
+    this.lanes = [];
+this.gridX = 7;
+this.gridRow = 0;
+this.moving = false;
+this.hit = false;
+this.lastStep = 0;
     this.cameras.main.setBackgroundColor("#a8b69b");
     // City blocks and safe sidewalks
     this.add.rectangle(W/2, H/2, W, H, 0x91a77d);
