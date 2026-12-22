@@ -239,8 +239,8 @@ export const FINAL_RESCATE: CSStep[] = [
 
 export const LEVELS: LevelDef[] = [
   {
-    name: "El camino de caca",
-    objective: "¡Saltá y esquivá las cacas sin ensuciarte!",
+name: "La búsqueda de Titu",
+objective: "¡Explorá el patio y encontrá las pistas para rescatar a Titu!",
     gotMessage: "¡JAJAJA! ¡NO VAN A PODER DETENERME!",
     bg: "bg-forest",
     music: "forest",
