@@ -624,6 +624,21 @@ if (this.levelIndex === 0) {
     this.bonesText = this.add.text(50, 44, "x0", { fontFamily: FONT, fontSize: "12px", color: "#FFF9F4" });
     this.hud.add(this.bonesText);
     if (this.def.keysNeeded) this.refreshKeys();
+    if (this.levelIndex === 0) {
+  const albumButton = this.add.text(18, 90, "📖 ÁLBUM", {
+    fontSize: "18px",
+    color: "#ffffff",
+    backgroundColor: "#593b8c",
+    padding: { x: 12, y: 8 }
+  })
+  .setScrollFactor(0)
+  .setDepth(1000)
+  .setInteractive({ useHandCursor: true });
+
+  albumButton.on("pointerdown", () => {
+    this.toggleAlbum();
+  });
+}
     // mute + pause buttons
     const muteBtn = this.add.text(W - 130, 12, audio.muted ? "✕" : "♪", { fontFamily: FONT, fontSize: "16px", color: "#FFF9F4", backgroundColor: "#292832aa", padding: { x: 8, y: 6 } })
       .setInteractive({ useHandCursor: true });
@@ -912,4 +927,56 @@ export class LevelCleanup {
     const shared = (window as unknown as { __shared?: { inLevel: boolean } }).__shared;
     if (shared) shared.inLevel = false;
   }
-}
+private toggleAlbum(): void {
+  if (this.albumOpen) {
+    this.albumOverlay?.destroy();
+    this.albumOverlay = undefined;
+    this.albumOpen = false;
+    return;
+  }
+
+  this.albumOpen = true;
+
+  const overlay = this.add.container(0, 0).setDepth(2000);
+  this.albumOverlay = overlay;
+
+  const bg = this.add.rectangle(400, 250, 760, 460, 0x21182f, 0.96)
+    .setScrollFactor(0);
+  overlay.add(bg);
+
+  const title = this.add.text(400, 55, "ÁLBUM DE PISTAS", {
+    fontSize: "30px",
+    color: "#ffffff"
+  }).setOrigin(0.5).setScrollFactor(0);
+  overlay.add(title);
+
+  const clues = [
+    "Ratoncito de Lola",
+    "Pelota de Booster",
+    "Collar con corazón",
+    "Hielos de Booster",
+    "Rulitos de Lola",
+    "Papel misterioso"
+  ];
+
+  clues.forEach((name, i) => {
+    const found = i === 5 || i < this.cluesFound;
+    const label = this.add.text(
+      150 + (i % 2) * 300,
+      120 + Math.floor(i / 2) * 90,
+      found ? "✓ " + name : "❔ Pista desconocida",
+      { fontSize: "19px", color: found ? "#ffffff" : "#aaaaaa" }
+    ).setScrollFactor(0);
+    overlay.add(label);
+  });
+
+  const close = this.add.text(400, 420, "CERRAR", {
+    fontSize: "22px",
+    color: "#ffffff",
+    backgroundColor: "#8b3d65",
+    padding: { x: 15, y: 8 }
+  }).setOrigin(0.5).setScrollFactor(0).setInteractive();
+
+  close.on("pointerdown", () => this.toggleAlbum());
+  overlay.add(close);
+}}
